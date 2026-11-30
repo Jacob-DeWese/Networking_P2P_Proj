@@ -1,20 +1,52 @@
 from ConfigReader import read_common_cfg
 from ConfigReader import read_peer_info
+from Message import bytes_to_bits
 from math import ceil
 import random
+import threading
+
 
 cfg = read_common_cfg()
-def piece_number(cfg):
+lock = threading.Lock()
+#getter functions
+
+def get_packet_piece_indexes(index: int) -> list[int]:
+    #first byte: [0, 1, 2, 3, 4, 5, 6, 7]
+    #second byte: [8, 9, 10, 11, 12, 13, 14, 15]
+    start = index * 8
+    numPieces = piece_number()
+    end = min(start + 8, numPieces)
+    return list(range(start, end))
+
+def piece_to_packet_and_bit(piece_idx: int) -> tuple[int, int]:
+    #find a certain packet in which bytes the piece is located
+    #for exammple file_size = 10000232, piece_size = 32768. And the 306th packet(index 305) is at the second bit(index 1) of the 38th byte
+    pkt_idx = piece_idx // 8
+    bit_pos = piece_idx % 8
+    return pkt_idx, bit_pos  #return(305,1)
+
+def getFileSize():
+    return cfg["FileSize"]
+def getPieceSize():
+    return cfg["PieceSize"]
+
+#setter function
+def setbitfield0():
+    bitfield= [False]*piece_number(cfg);
+    return bitfield;
+
+def piece_number():
     file_size = cfg["FileSize"]
     piece_size = cfg["PieceSize"]
     pieces = ceil(file_size/piece_size)
     return pieces
 
+
 peers_list = read_peer_info()
 
 def peer_has_file(peers_list):
     peer_availability = {}
-    n = piece_number(cfg)
+    n = piece_number()
     for peer in peers_list:
         if peer["has_file"] == 1:
             bool_list = [True]*n
@@ -30,7 +62,7 @@ def eligible_pieces(local_peer_id, neighbor_peer_id):
     eligible = []
     local_peer_bool = peer_availability[local_peer_id]
     neighbor_peer_bool = peer_availability[neighbor_peer_id]
-    n = piece_number(cfg)
+    n = piece_number()
     for i in range(n):
         if (not local_peer_bool[i]
                 and neighbor_peer_bool[i]
@@ -62,3 +94,43 @@ def select_piece(local_peer_id, neighbor_peer_id):
     if not eligible:
         return None
     return random.choice(eligible)
+
+# These functions are used to track the pieces that each peer has/doesn't have, and
+# updates as they receive them
+def set_bit(peer_id, piece_index, value=True):
+    with lock:
+        peer_availability[peer_id][piece_index] = value
+
+def count_pieces(peer_id):
+    with lock:
+        count = 0
+        for has_piece in peer_availability[peer_id]:
+            if has_piece:
+                count += 1
+        return count
+
+def all_pieces(peer_id):
+    with lock:
+        return all(peer_availability[peer_id])
+
+def all_peers_complete():
+    with lock:
+        for bits in peer_availability.values():
+            for has_piece in bits:
+                if not has_piece:
+                    return False
+        return True
+
+def neighbor_interested(self_id, neighbor_peer_id):
+    with lock:
+        self_interest = peer_availability[self_id]
+        neighbor_interest = peer_availability[neighbor_peer_id]
+        for i in range(len(self_interest)):
+            if self_interest[i] and not neighbor_interest[i]:
+                return True
+        return False
+
+def store_bitfield(peer_id, payload):
+    bits = bytes_to_bits(bytes(payload), piece_number())
+    with lock:
+        peer_availability[peer_id] = bits
