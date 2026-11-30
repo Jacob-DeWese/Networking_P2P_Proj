@@ -4,17 +4,45 @@ from math import ceil
 import random
 
 cfg = read_common_cfg()
-def piece_number(cfg):
+#getter functions
+
+def get_packet_piece_indexes(index: int) -> list[int]:
+    #first byte: [0, 1, 2, 3, 4, 5, 6, 7]
+    #second byte: [8, 9, 10, 11, 12, 13, 14, 15]
+    start = index * 8
+    numPieces = piece_number()
+    end = min(start + 8, numPieces)
+    return list(range(start, end))
+
+def piece_to_packet_and_bit(piece_idx: int) -> tuple[int, int]:
+    #find a certain packet in which bytes the piece is located
+    #for exammple file_size = 10000232, piece_size = 32768. And the 306th packet(index 305) is at the second bit(index 1) of the 38th byte
+    pkt_idx = piece_idx // 8
+    bit_pos = piece_idx % 8
+    return pkt_idx, bit_pos  #return(305,1)
+
+def getFileSize():
+    return cfg["FileSize"]
+def getPieceSize():
+    return cfg["PieceSize"]
+
+#setter function
+def setbitfield0():
+    bitfield= [False]*piece_number(cfg);
+    return bitfield;    
+
+def piece_number():
     file_size = cfg["FileSize"]
     piece_size = cfg["PieceSize"]
     pieces = ceil(file_size/piece_size)
     return pieces
 
+
 peers_list = read_peer_info()
 
 def peer_has_file(peers_list):
     peer_availability = {}
-    n = piece_number(cfg)
+    n = piece_number()
     for peer in peers_list:
         if peer["has_file"] == 1:
             bool_list = [True]*n
@@ -30,7 +58,7 @@ def eligible_pieces(local_peer_id, neighbor_peer_id):
     eligible = []
     local_peer_bool = peer_availability[local_peer_id]
     neighbor_peer_bool = peer_availability[neighbor_peer_id]
-    n = piece_number(cfg)
+    n = piece_number()
     for i in range(n):
         if (not local_peer_bool[i]
                 and neighbor_peer_bool[i]
