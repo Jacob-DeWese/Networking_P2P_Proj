@@ -10,6 +10,7 @@ from Message import bitfield_to_list
 from Message import build_HandshakeMessage
 from Message import HANDSHAKE_LEN
 from Message import parse_HandshakeMessage
+from Message import parseMsg
 import Logger
 import time
 
@@ -131,7 +132,7 @@ class Client:
     '''
 
     #Receives 32-byte handshake message header 
-    #This function is wirtten with the help of AI, because I was unable to figure out how to recieve the bytes continuously.
+    #This function is written with the help of AI, because I was unable to figure out how to recieve the bytes continuously.
     def _recv_exact(self, n: int) -> bytes:
         buf = bytearray()
         while len(buf) < n:
