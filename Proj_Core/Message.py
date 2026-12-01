@@ -214,5 +214,5 @@ def parse_HaveMessage(payload) -> int:
 
 '''
 File purpose:
-Used by PeerProcess.py
+Used by peerProcess.py
 '''

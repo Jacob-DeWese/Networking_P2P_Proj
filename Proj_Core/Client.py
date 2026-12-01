@@ -11,7 +11,7 @@ from Message import build_HandshakeMessage
 from Message import HANDSHAKE_LEN
 from Message import parse_HandshakeMessage
 from Message import bits_to_bytes
-from PieceManager import store_bitfield
+from PieceManager import store_Bitfield
 import Logger
 import time
 
@@ -73,7 +73,7 @@ class Client:
                 # self.peerProcess.peer_bitfields[self.serverID]=decoded_payload
                 load_bitfield(self, self.serverID, decoded_payload)
                 # print("client.py 60:"+ str(self.peerProcess.peer_bitfields))
-                store_bitfield(self.serverID, decoded_payload)
+                store_Bitfield(self.serverID, decoded_payload)
 
                 # Not sure if unexpected connections should be logged or not.
                 mylog = Logger.Logger(self.peer_ID, self.serverID)
@@ -187,7 +187,7 @@ if __name__ == "__main__":
                 "has_file": has_file
             }
             peers.append(peer)
-            
+
     peerInfo = [1001, 1002]
     host = "192.168.1.159"
     bitmap = [1]*306
