@@ -2,15 +2,21 @@ import socket
 import sys
 from Message import MESSAGE_TYPES 
 from Message import MESSAGE_NAMES 
-from Message import build_ActualMessage 
+from Message import build_ActualMessage
+from Message import recv_exact
+from Message import decode_message
+from Message import load_bitfield 
+from Message import bitfield_to_list
 from Message import build_HandshakeMessage
 from Message import HANDSHAKE_LEN
 from Message import parse_HandshakeMessage
 from Message import parseMsg
 import Logger
+import time
 
+#import Logger
 class Client:
-    def __init__(self, host, port, peer_ID, serverID):
+    def __init__(self, host, port, peer_ID, serverID, peerInfo, numAliveServer, peerProcess):
         self.host = host
         self.port = port
         self.requestSocket = None  # Socket connect to server
@@ -20,42 +26,80 @@ class Client:
         self.MESSAGE = ""          # Capitalized message read from the server
         self.peer_ID = peer_ID
         self.serverID = serverID
+        self.peerInfo = peerInfo
+        self.numAliveServer = numAliveServer
+        self.peerProcess = peerProcess
+        self.lastClient = False;
 
     def run(self):
+        print("Client.py is called")
         try:
-            # Create a socket to connect to the server
-            self.requestSocket = socket.create_connection((self.host, self.port))
-            print(f"Connected to {self.host} in port {self.port}")
+            # Create a socket to connect to the server. 
+            with socket.create_connection((self.host, self.port), timeout=3.0) as self.requestSocket:
+                print(f"Connected to {self.host} in port {self.port}")
 
-            #Whenever a connection is established between two peers, each of the peers of the 
-            #connection sends to the other one the handshake message before sending other messages. 
-            hsmsg = build_HandshakeMessage(self.peer_ID)
-            self.requestSocket.sendall(hsmsg)
-            print("Client handshake sent")
+                #Whenever a connection is established between two peers, each of the peers of the 
+                #connection sends to the other one the handshake message before sending other messages. 
+                hsmsg = build_HandshakeMessage(self.peer_ID)
+                print("Client's hsmsg:" + str(hsmsg))
+                self.requestSocket.sendall(hsmsg)
+                print("Client sent handshake message to server "+ self.host)
+                recvhsmsg = self._recv_exact(HANDSHAKE_LEN)
+                #hanshake message parser
+                header, remote_peer_ID, found = parse_HandshakeMessage(recvhsmsg, self.peerInfo)
+                print("Server's hsmsg:" + str(recvhsmsg))
+                print("client.py 46 :" + str(found))
 
-            recvhsmsg = self._recv_exact(HANDSHAKE_LEN)
-            header, remote_peer_ID = parse_HandshakeMessage(recvhsmsg)
-            print("Client handshake message received")
-            mylog = Logger.Logger(self.peer_ID, self.serverID)
-            mylog.clientTCP();
+                self.serverID = remote_peer_ID;
+                print("Client received handshake message from server "+ self.host)
+                #send self bitfield to server 
+                #print(self.peerProcess.peer_bitfields[self.peer_ID])
+                arr= bitfield_to_list(self, self.peer_ID)
+                #payload_arr = bytes(self.peerProcess.peer_bitfields[self.peer_ID])
+                payload_arr = bytes(arr)
+                self.requestSocket.sendall(build_ActualMessage(5, payload_arr))
+                #recieved Server's bitfield
+                msg_type, decoded_payload = decode_message(self.requestSocket)
+                #print(f"Type={msg_type}, Payload={decoded_payload}")
+                #updated bitfield record
+                #self.peerProcess.peer_bitfields[self.serverID]=decoded_payload
+                load_bitfield(self, self.serverID, decoded_payload)
+                #print("client.py 60:"+ str(self.peerProcess.peer_bitfields))
 
-            # Initialize inputStream and outputStream
-            self.out = self.requestSocket.makefile("w", encoding="utf-8")
-            self.in_stream = self.requestSocket.makefile("r", encoding="utf-8")
+                #Not sure if unexpected connections should be logged or not.
+                mylog = Logger.Logger(self.peer_ID, self.serverID)
+                mylog.clientTCP();
 
-            while True:
-                # Read a sentence from the standard input
-                self.message = input("Hello, please input a sentence: \n")
+                if found == False:
+                    time.sleep(1.0)
+                    print("Not an expected server. Client Connection closed.")
+                    self.requestSocket.shutdown(socket.SHUT_RDWR)
+                    self.requestSocket.close()
+                    return;
 
-                # Send the sentence to the server
-                self.send_message(self.message)
-                # Receive the upperCase sentence from the server
-                self.MESSAGE = self.in_stream.readline()
-                if not self.MESSAGE:
-                    print("Server closed the connection")
-                    break
-                # Show the message to the user
-                #print("Receive message: " + self.MESSAGE)
+                #Check if all peers are connected with all other peers
+                if self.numAliveServer == len(self.peerInfo)-2:
+                    print("This last client is connected. All all peers are connected with all other peers.")
+                    self.lastClient = True;
+                    self.message = b"lastClient";
+                    self.requestSocket.sendall(self.message)
+
+                # Initialize inputStream and outputStream
+                self.out = self.requestSocket.makefile("w", encoding="utf-8")
+                self.in_stream = self.requestSocket.makefile("r", encoding="utf-8")
+
+                while True:
+                    # Read a sentence from the standard input
+                    self.message = input("Hello, please input a sentence: \n")
+                    # Send the sentence to the server
+                    self.send_message(self.message)
+                    # Receive the upperCase sentence from the server
+                    self.MESSAGE = self.in_stream.readline()
+                    if not self.MESSAGE:
+                        print("Server closed the connection")
+                        break
+                    # Show the message to the user
+                    #print("Receive message: " + self.MESSAGE)
 
         except ConnectionRefusedError:
             print("Connection refused. You need to initiate a server first.", file=sys.stderr)
@@ -65,6 +109,7 @@ class Client:
             print()
         except OSError as e:
             print(f"I/O error: {e}", file=sys.stderr)
+            print("Note that it is normal to fail to connect to non-running peers!")
         finally:
             # Close connection
             for stream in (self.in_stream, self.out, self.requestSocket):
@@ -73,6 +118,7 @@ class Client:
                         stream.close()
                 except OSError as e:
                     print(f"I/O error: {e}", file=sys.stderr)
+        print("Client.py is closed\n")
 
     # Send a text message to the output stream
     '''

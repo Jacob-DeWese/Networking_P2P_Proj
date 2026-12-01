@@ -5,6 +5,34 @@ import random
 import threading
 
 cfg = read_common_cfg()
+#getter functions
+
+def get_packet_piece_indexes(index: int) -> list[int]:
+    #first byte: [0, 1, 2, 3, 4, 5, 6, 7]
+    #second byte: [8, 9, 10, 11, 12, 13, 14, 15]
+    start = index * 8
+    numPieces = piece_number()
+    end = min(start + 8, numPieces)
+    return list(range(start, end))
+
+def piece_to_packet_and_bit(piece_idx: int) -> tuple[int, int]:
+    #find a certain packet in which bytes the piece is located
+    #for exammple file_size = 10000232, piece_size = 32768. And the 306th packet(index 305) is at the second bit(index 1) of the 38th byte
+    pkt_idx = piece_idx // 8
+    bit_pos = piece_idx % 8
+    return pkt_idx, bit_pos  #return(305,1)
+
+def getFileSize():
+    return cfg["FileSize"]
+def getPieceSize():
+    return cfg["PieceSize"]
+
+#setter function
+def setbitfield0():
+    bitfield= [False]*piece_number(cfg);
+    return bitfield;    
+
+def piece_number():
 peers_list = read_peer_info()
 
 def piece_number(cfg):
@@ -14,6 +42,12 @@ def piece_number(cfg):
     pieces = ceil(file_size/piece_size)
     return pieces
 
+
+peers_list = read_peer_info()
+
+def peer_has_file(peers_list):
+    peer_availability = {}
+    n = piece_number()
 #Total number of pieces in the file.
 TOTAL_PIECES = piece_number(cfg)
 
