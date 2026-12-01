@@ -3,7 +3,6 @@ from ConfigReader import read_peer_info
 from Message import bytes_to_bits
 from math import ceil
 import random
-import threading
 
 
 cfg = read_common_cfg()
@@ -29,7 +28,10 @@ def getFileSize():
     return cfg["FileSize"]
 def getPieceSize():
     return cfg["PieceSize"]
-
+def getLastPieceSize():
+    last_piece_size = cfg["FileSize"] - (cfg["FileSize"]/cfg["PieceSize"] - 1) * cfg["PieceSize"]
+def getFileName():
+    return cfg["FileName"]
 #setter function
 def setbitfield0():
     bitfield= [False]*piece_number()
@@ -38,7 +40,6 @@ def setbitfield0():
 def piece_number():
     file_size = cfg["FileSize"]
     piece_size = cfg["PieceSize"]
-    # calculate how many pieces are needed.
     pieces = ceil(file_size/piece_size)
     return pieces
 
@@ -50,15 +51,13 @@ def peer_has_file(peers_list):
     n = piece_number()
     for peer in peers_list:
         if peer["has_file"] == 1:
-            bool_list = [True] * TOTAL_PIECES
+            bool_list = [True]*n
         else:
-            bool_list = [False] * TOTAL_PIECES
+            bool_list = [False]*n
         peer_availability[peer["peer_id"]] = bool_list
     return peer_availability
 
 peer_availability = peer_has_file(peers_list)
-
-#stores pieces currently requested
 requested_pieces = {}
 
 #protect shared dictionaries from multiple access by networking threads.
@@ -96,81 +95,23 @@ def eligible_pieces(local_peer_id, neighbor_peer_id):
             eligible.append(i)
 
     return eligible
-
 # if a piece isn't in requested pieces already, store its index and the neighbor it came from
 def record_request(piece_index, neighbor_peer_id):
-    with piece_lock:
-        if not (0 <= piece_index < TOTAL_PIECES):
-            raise ValueError(f"Invalid piece_index.")
+    requested_pieces[piece_index] = neighbor_peer_id
 
-        if neighbor_peer_id not in peer_availability:
-            raise ValueError(f"Unknown neighbor peer:{neighbor_peer_id}")
-
-        if piece_index in requested_pieces:
-            return False
-
-        requested_pieces[piece_index] = neighbor_peer_id
-        return True
-
-#if the peer received the requested piece, removes a completed piece request.
+#if the peer received the requested piece
 def complete_request(piece_index):
-    with piece_lock:
-        if piece_index in requested_pieces:
-            requested_pieces.pop(piece_index)
+    if piece_index in requested_pieces:
+        requested_pieces.pop(piece_index)
 
 #if the peer chokes you before the requested piece arrives
 def release_requests(neighbor_peer_id):
-    with piece_lock:
-        removed_pieces = []  # we need a list because there may be multiple pieces a peer has and that it chocked from us
-        for piece, peer in requested_pieces.items():
-            if peer == neighbor_peer_id:
-                removed_pieces.append(piece)
-        for piece in removed_pieces:
-            requested_pieces.pop(piece)
-
-# marks a piece as owned by the local peer after it has been downloaded.
-def mark_piece_received(local_peer_id,piece_index):
-    with piece_lock:
-        if local_peer_id not in peer_availability:
-            raise ValueError(f"Unknown local peer:{local_peer_id}")
-        if not(0 <= piece_index < TOTAL_PIECES):
-            raise ValueError(f"Invalid piece_index.")
-        peer_availability[local_peer_id][piece_index] = True
-        requested_pieces.pop(piece_index,None)
-
-#Update a neighbor's availability when it receives the HAVE message.
-
-def update_peer_have(neighbor_peer_id,piece_index):
-    with piece_lock:
-        if neighbor_peer_id not in peer_availability:
-            raise ValueError(f"Unknown neighbor peer:{neighbor_peer_id}")
-        if not(0 <= piece_index < TOTAL_PIECES):
-            raise ValueError(f"Invalid piece_index.")
-        peer_availability[neighbor_peer_id][piece_index] = True
-
-#Update a neighbor's complete piece availability from its BITFIELD message
-def update_peer_bitfield(neighbor_peer_id,bitfield):
-    with piece_lock:
-        if not isinstance(bitfield,bytes):
-            raise TypeError("bitfield must be bytes.")
-        if neighbor_peer_id not in peer_availability:
-            raise ValueError(f"Unknown neighbor peer:{neighbor_peer_id}")
-        expected_bytes = ceil(TOTAL_PIECES/8)
-        if len(bitfield) != expected_bytes:
-            raise ValueError(f"Invalid BITFIELD length.")
-
-        availability = []
-        #Bits are read from most significant to the least significant
-        for i in range(TOTAL_PIECES):
-            byte_index = i // 8
-            bit_index = 7 - ( i % 8)
-            has_piece = (bitfield[byte_index] >> bit_index) & 1
-            availability.append(bool(has_piece))
-        unused_bits = (8 - (TOTAL_PIECES % 8)) % 8
-        if unused_bits:
-            if bitfield[-1] & ((1 << unused_bits) - 1):
-                raise ValueError(f"Unused BITFIELD must be zero.")
-        peer_availability[neighbor_peer_id]  = availability
+    removed_pieces = [] # we need a list because there may be multiple pieces a peer has and that it chocked from us
+    for piece, peer in requested_pieces.items():
+        if peer == neighbor_peer_id:
+            removed_pieces.append(piece)
+    for piece in removed_pieces:
+        requested_pieces.pop(piece)
 
 #when a peer is unchocked by a neighbor, it should randomly select a piece
 def select_piece(local_peer_id, neighbor_peer_id):

@@ -14,6 +14,9 @@ from Message import bits_to_bytes
 from PieceManager import store_Bitfield
 import Logger
 import time
+from PieceManager import piece_number
+from PieceManager import getFileSize
+from PieceManager import getFileName
 
 
 # import Logger
@@ -53,18 +56,15 @@ class Client:
                 print("client.py 46 :" + str(found))
 
                 self.serverID = remote_peer_ID;
-                print("Client received handshake message from server " + self.host)
-                # send self bitfield to server
-                # print(self.peerProcess.peer_bitfields[self.peer_ID])
-                arr = bitfield_to_list(self, self.peer_ID)
-                """
-                Potential change to payload_arr to send (for purposes of calculating byte tracking):
-                payload_arr = bits_to_bytes(arr)
-                Change made below, initial version underneath, commented out
-                """
-                payload_arr = bits_to_bytes(arr)
-                # payload_arr = bytes(self.peerProcess.peer_bitfields[self.peer_ID])
-                # payload_arr = bytes(arr)
+                print("Client received handshake message from server "+ self.host)
+                #Not sure if unexpected connections should be logged or not.
+                mylog = Logger.Logger(self.peer_ID, self.serverID)
+                mylog.clientTCP();
+                #send self bitfield to server 
+                #print(self.peerProcess.peer_bitfields[self.peer_ID])
+                arr= bitfield_to_list(self, self.peer_ID)
+                #payload_arr = bytes(self.peerProcess.peer_bitfields[self.peer_ID])
+                payload_arr = bytes(arr)
                 self.requestSocket.sendall(build_ActualMessage(5, payload_arr))
                 # recieved Server's bitfield
                 msg_type, decoded_payload = decode_message(self.requestSocket)
@@ -72,12 +72,18 @@ class Client:
                 # updated bitfield record
                 # self.peerProcess.peer_bitfields[self.serverID]=decoded_payload
                 load_bitfield(self, self.serverID, decoded_payload)
-                # print("client.py 60:"+ str(self.peerProcess.peer_bitfields))
-                store_Bitfield(self.serverID, decoded_payload)
+                print("client.py 66:"+ str(self.peerProcess.peer_bitfields))
 
-                # Not sure if unexpected connections should be logged or not.
-                mylog = Logger.Logger(self.peer_ID, self.serverID)
-                mylog.clientTCP();
+
+                
+                #image_bytes receiver
+                FileSize = getFileSize();
+                image_bytes = self._recv_exact(FileSize)
+                filename = getFileName()
+                print("Client received a file from the server: "+ self.host)
+                with open("peer_"+str(self.peer_ID)+"/"+str(filename), "wb") as binary_file:
+                    binary_file.write(image_bytes)
+                print("Client saved a file")
 
                 if found == False:
                     time.sleep(1.0)
@@ -140,8 +146,8 @@ class Client:
             print(f"I/O error: {e}", file=sys.stderr)
     '''
 
-    # Receives 32-byte handshake message header
-    # This function is wirtten with the help of AI, because I was unable to figure out how to recieve the bytes continuously.
+    #Receives 32-byte handshake message header 
+    #This function is wirtten with the help of AI, because I was unable to figure out how to recieve the bytes continuously.
     def _recv_exact(self, n: int) -> bytes:
         buf = bytearray()
         while len(buf) < n:
