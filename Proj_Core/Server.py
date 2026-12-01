@@ -33,7 +33,7 @@ class Server:
         print("The server " + str(self.serverID) + " is running on port " + str(self.serverPort))
         # Create a server socket to listen for incoming connections
         listener = socket.create_server((self.serverhost, self.serverPort))
-
+        
         # Initialize client counter
         clientNum = 1
         try:
@@ -51,6 +51,18 @@ class Server:
                 print(f"Client {clientNum} is connected from {addr}.")
                 # Increment the client counter for the next connection
                 clientNum += 1
+
+                # Read a sentence from the standard input
+                self.message = input("Hello, please input a sentence: \n")
+                # Send the sentence to the server
+                self.send_message(self.message)
+                # Receive the upperCase sentence from the server
+                self.MESSAGE = self.in_stream.readline()
+                if not self.MESSAGE:
+                    print("Server closed the connection")
+                    break
+                # Show the message to the user
+                    # print("Receive message: " + self.MESSAGE)
         finally:
             # Ensure the server socket is closed when exiting
             listener.close()
