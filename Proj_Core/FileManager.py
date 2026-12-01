@@ -26,7 +26,7 @@ class FileManager:
     subdirectory, and if the size of the file matches the expected size in Common.cfg. If the peer doesn't
     have the file, then we create an empty file of FileSize, since transferred bytes will be placed on this file.
     """
-    def peer_has_file(self, peer_id):
+    def peer_HasFile(self, peer_id):
         info = read_peer_info()
         sizeOfFile = read_common_cfg()["FileSize"]
         self.create_subdirectory()
@@ -54,7 +54,7 @@ class FileManager:
         return False
 
     # Gets the starting position of the received piece
-    def piece_starting_position(self, piece_index):
+    def piece_StartPos(self, piece_index):
         numPieces = piece_number()
         sizeOfFile = read_common_cfg()["FileSize"]
         if piece_index < 0 or piece_index >= numPieces:
@@ -63,7 +63,7 @@ class FileManager:
         length = min(cfg["PieceSize"], sizeOfFile - offset)
         return offset, length
 
-    def read_piece_info(self, piece_index):
+    def read_PieceInfo(self, piece_index):
         offset, length = self.piece_starting_position(piece_index)
         with self.lock:
             with open(self.get_file_path(), 'rb') as fp:
@@ -74,7 +74,7 @@ class FileManager:
             raise ValueError(f"Piece {piece_index}: {len(data)} bytes read, expected {length}")
         return data
 
-    def write_piece_info(self, piece_index, data):
+    def write_PieceInfo(self, piece_index, data):
         offset, length = self.piece_starting_position(piece_index)
         if len(data) != length:
             raise ValueError(f"Piece {piece_index}: {len(data)} bytes received, expected {length}")
