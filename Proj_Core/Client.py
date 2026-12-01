@@ -10,9 +10,11 @@ from Message import bitfield_to_list
 from Message import build_HandshakeMessage
 from Message import HANDSHAKE_LEN
 from Message import parse_HandshakeMessage
-from Message import parseMsg
 import Logger
 import time
+from PieceManager import piece_number
+from PieceManager import getFileSize
+from PieceManager import getFileName
 
 #import Logger
 class Client:
@@ -52,6 +54,9 @@ class Client:
 
                 self.serverID = remote_peer_ID;
                 print("Client received handshake message from server "+ self.host)
+                #Not sure if unexpected connections should be logged or not.
+                mylog = Logger.Logger(self.peer_ID, self.serverID)
+                mylog.clientTCP();
                 #send self bitfield to server 
                 #print(self.peerProcess.peer_bitfields[self.peer_ID])
                 arr= bitfield_to_list(self, self.peer_ID)
@@ -64,11 +69,18 @@ class Client:
                 #updated bitfield record
                 #self.peerProcess.peer_bitfields[self.serverID]=decoded_payload
                 load_bitfield(self, self.serverID, decoded_payload)
-                #print("client.py 60:"+ str(self.peerProcess.peer_bitfields))
+                print("client.py 66:"+ str(self.peerProcess.peer_bitfields))
 
-                #Not sure if unexpected connections should be logged or not.
-                mylog = Logger.Logger(self.peer_ID, self.serverID)
-                mylog.clientTCP();
+
+                
+                #image_bytes receiver
+                FileSize = getFileSize();
+                image_bytes = self._recv_exact(FileSize)
+                filename = getFileName()
+                print("Client received a file from the server: "+ self.host)
+                with open("peer_"+str(self.peer_ID)+"/"+str(filename), "wb") as binary_file:
+                    binary_file.write(image_bytes)
+                print("Client saved a file")
 
                 if found == False:
                     time.sleep(1.0)
@@ -132,7 +144,7 @@ class Client:
     '''
 
     #Receives 32-byte handshake message header 
-    #This function is written with the help of AI, because I was unable to figure out how to recieve the bytes continuously.
+    #This function is wirtten with the help of AI, because I was unable to figure out how to recieve the bytes continuously.
     def _recv_exact(self, n: int) -> bytes:
         buf = bytearray()
         while len(buf) < n:
