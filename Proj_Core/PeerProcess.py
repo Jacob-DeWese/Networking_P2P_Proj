@@ -4,10 +4,13 @@ import Server
 import threading
 import time
 from ConfigReader import read_peer_info
-from PieceManager import getFileSize
-from PieceManager import getPieceSize
+from PieceManager import set_bit, neighbor_interested
+from PieceManager import getPieceSize, getFileSize
 from PieceManager import piece_number
 from FileManager import FileManager
+from Message import build_HaveMessage, build_ActualMessage
+from Message import parse_HaveMessage
+import Logger
 import socket
 
 
@@ -28,6 +31,12 @@ class PeerProcess():
         # peer0= dict(peer_ID =1001, host="192.168.1.131", port=8000)
         # peer1= dict(peer_ID =1002, host="192.168.1.139", port=8000)
         # peer0= dict(peer_ID =1001, host="10.138.187.221", port=8000)
+
+        # Ways for the peers to send and receive their 'have' message(s)
+        self.conn = {}
+        self.lock = {}
+        self.interested = {}
+        self.threadLock = threading.Lock()
 
         # A list of dicts stores peers info.
         self.peerInfo = read_peer_info()
@@ -161,6 +170,53 @@ class PeerProcess():
 
         except Exception as e:
             print(f"Failed to start server: {e}")
+
+    """
+    Functions built for sending/receiving 'have'
+    AI use for these functions: used for pointing out bugs in receive_HaveMessage, with the if condition initially
+    not including the check for neighbor_interested, and deliver_Data for the lock checks (if lock is None/with lock)
+    as I previously had just sock.sendall(data), which resulted in some errors
+    """
+    def connected_Peer(self, neighborID, socket):
+        with self.threadLock:
+            self.conn[neighborID] = socket
+            self.lock[neighborID] = threading.Lock()
+            self.interested[neighborID] = False
+
+    def disconnected_Peer(self, neighborID):
+        with self.threadLock:
+            self.conn.pop(neighborID, None)
+            self.lock.pop(neighborID, None)
+            self.interested.pop(neighborID, None)
+
+    def deliver_Data(self, neighborID, data):
+        with self.threadLock:
+            sock = self.conn.get(neighborID)
+            lock = self.lock.get(neighborID)
+        if lock is None:
+            return
+        with lock:
+            sock.sendall(data)
+
+    def send_HaveMessage(self, piece_index):
+        message = build_HaveMessage(piece_index)
+        with self.threadLock:
+            neighborIDs = list(self.conn.keys())
+        for neighborID in neighborIDs:
+            try:
+                self.deliver_Data(neighborID, message)
+            except OSError:
+                continue
+
+    def receive_HaveMessage(self, neighborID, payload):
+        index = parse_HaveMessage(payload)
+        if index not in range(0, piece_number()):
+            return
+        Logger.Logger(self.peer_id, neighborID).main(7, index)
+        set_bit(neighborID, index)
+        if self.interested[neighborID] is False and not neighbor_interested(self.peer_id, neighborID):
+            self.deliver_Data(neighborID, build_ActualMessage(2, b""))
+            self.interested[neighborID] = True
 
     def run(self):
         print(f"Starting PeerProcess {self.peer_id}.")

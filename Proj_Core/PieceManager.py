@@ -121,12 +121,13 @@ def all_peers_complete():
                     return False
         return True
 
+# AI was used to help with a bug in this function, as I initially had neighbor_interest[i] and self_interest[i] swapped
 def neighbor_interested(self_id, neighbor_peer_id):
     with lock:
         self_interest = peer_availability[self_id]
         neighbor_interest = peer_availability[neighbor_peer_id]
         for i in range(len(self_interest)):
-            if self_interest[i] and not neighbor_interest[i]:
+            if neighbor_interest[i] and not self_interest[i]:
                 return True
         return False
 

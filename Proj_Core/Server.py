@@ -116,9 +116,9 @@ class Server:
                     # print("Server.py 104:"+str(decoded_payload))
                     # print("Server.py 105:"+str(self.peerProcess.peer_bitfields))
                     mylog = Logger.Logger(self.serverID, self.clientID)
-                    mylog.serverTCP();
+                    mylog.serverTCP()
 
-                    lastClient = "False";
+                    lastClient = "False"
 
                     while True:
                         # Receive the message sent from the client

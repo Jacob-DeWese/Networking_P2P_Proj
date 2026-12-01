@@ -199,6 +199,11 @@ def bits_to_bytes(bits: list[int]) -> bytes:
         out.append(byte_val)
     return bytes(out)
 
+def build_HaveMessage(piece_index) -> bytes:
+    return build_ActualMessage(4, struct.pack(">I", piece_index))
+
+def parse_HaveMessage(payload) -> int:
+    return int.from_bytes(bytes(payload), "big")
 
 '''
     def parse_message():
