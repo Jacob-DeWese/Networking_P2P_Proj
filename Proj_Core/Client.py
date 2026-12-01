@@ -192,6 +192,6 @@ if __name__ == "__main__":
     host = "192.168.1.159"
     bitmap = [1]*306
 
-    client = Client(host, port, peer_ID, serverID)
+    client = Client(host, port, peer_ID, serverID, peerInfo, numAliveServer, peerProcess)
     client.run()
 '''
