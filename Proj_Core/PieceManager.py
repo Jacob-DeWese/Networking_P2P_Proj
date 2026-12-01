@@ -185,6 +185,7 @@ def set_Bit(peer_id, piece_index, value=True):
     with piece_lock:
         peer_availability[peer_id][piece_index] = value
 
+# Counts the number of pieces a given peer has
 def count_Pieces(peer_id):
     with piece_lock:
         count = 0
@@ -193,10 +194,12 @@ def count_Pieces(peer_id):
                 count += 1
         return count
 
+# Returns all the pieces that the peer has
 def all_Pieces(peer_id):
     with piece_lock:
         return all(peer_availability[peer_id])
 
+# It parses through all the pieces that the peer has, and if it has every piece, then it returns true.
 def peers_Complete():
     with piece_lock:
         for bits in peer_availability.values():
