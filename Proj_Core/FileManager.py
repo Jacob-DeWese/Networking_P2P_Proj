@@ -63,6 +63,7 @@ class FileManager:
         length = min(cfg["PieceSize"], sizeOfFile - offset)
         return offset, length
 
+    # Gets the offset and length of the starting position to know where in the file it should be placing the received pieces
     def read_PieceInfo(self, piece_index):
         offset, length = self.piece_starting_position(piece_index)
         with self.lock:
