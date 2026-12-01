@@ -222,7 +222,7 @@ class peerProcess():
         print(f"Starting PeerProcess {self.peer_id}.")
 
         # Check the condition of peer_has_file from FileManager.py
-        if not self.file_manager.peer_has_file(self.peer_id):
+        if not self.file_manager.peer_HasFile(self.peer_id):
             print(f"PeerProcess {self.peer_id} has no file to peer.")
             sys.exit(1)
 
