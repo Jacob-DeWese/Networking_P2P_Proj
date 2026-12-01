@@ -1,10 +1,13 @@
 from ConfigReader import read_common_cfg
 from ConfigReader import read_peer_info
+from Message import bytes_to_bits
 from math import ceil
 import random
 import threading
 
+
 cfg = read_common_cfg()
+lock = threading.Lock()
 #getter functions
 
 def get_packet_piece_indexes(index: int) -> list[int]:
@@ -30,12 +33,9 @@ def getPieceSize():
 #setter function
 def setbitfield0():
     bitfield= [False]*piece_number(cfg);
-    return bitfield;    
+    return bitfield;
 
 def piece_number():
-peers_list = read_peer_info()
-
-def piece_number(cfg):
     file_size = cfg["FileSize"]
     piece_size = cfg["PieceSize"]
     # calculate how many pieces are needed.
@@ -48,15 +48,6 @@ peers_list = read_peer_info()
 def peer_has_file(peers_list):
     peer_availability = {}
     n = piece_number()
-#Total number of pieces in the file.
-TOTAL_PIECES = piece_number(cfg)
-
-#stores the pieces currently owned by each peer.
-# True if the peer has the piece and false if it doesn't.
-
-def peer_has_file(peers_list):
-    peer_availability = {}
-
     for peer in peers_list:
         if peer["has_file"] == 1:
             bool_list = [True] * TOTAL_PIECES
@@ -95,20 +86,15 @@ def create_bitfield(peer_id):
 
 # return pieces that the local peer doesn't have but the neighbor does.
 def eligible_pieces(local_peer_id, neighbor_peer_id):
-    with piece_lock:
-        if local_peer_id not in peer_availability:
-            raise ValueError(f"Unknown neighbor peer:{local_peer_id}")
-        if neighbor_peer_id not in peer_availability:
-            raise ValueError(f"Unknown neighbor peer:{neighbor_peer_id}")
-        eligible = []
-        local_peer_bool = peer_availability[local_peer_id]
-        neighbor_peer_bool = peer_availability[neighbor_peer_id]
-
-        for i in range(TOTAL_PIECES):
-            if (not local_peer_bool[i]
-                    and neighbor_peer_bool[i]
-                    and i not in requested_pieces):
-                eligible.append(i)
+    eligible = []
+    local_peer_bool = peer_availability[local_peer_id]
+    neighbor_peer_bool = peer_availability[neighbor_peer_id]
+    n = piece_number()
+    for i in range(n):
+        if (not local_peer_bool[i]
+                and neighbor_peer_bool[i]
+                and i not in requested_pieces):
+            eligible.append(i)
 
         return eligible
 # if a piece isn't in requested pieces already, store its index and the neighbor it came from
@@ -187,6 +173,52 @@ def update_peer_bitfield(neighbor_peer_id,bitfield):
         peer_availability[neighbor_peer_id]  = availability
 
 #when a peer is unchocked by a neighbor, it should randomly select a piece
+def select_piece(local_peer_id, neighbor_peer_id):
+    eligible = eligible_pieces(local_peer_id, neighbor_peer_id)
+    if not eligible:
+        return None
+    return random.choice(eligible)
+
+# These functions are used to track the pieces that each peer has/doesn't have, and
+# updates as they receive them
+def set_bit(peer_id, piece_index, value=True):
+    with lock:
+        peer_availability[peer_id][piece_index] = value
+
+def count_pieces(peer_id):
+    with lock:
+        count = 0
+        for has_piece in peer_availability[peer_id]:
+            if has_piece:
+                count += 1
+        return count
+
+def all_pieces(peer_id):
+    with lock:
+        return all(peer_availability[peer_id])
+
+def all_peers_complete():
+    with lock:
+        for bits in peer_availability.values():
+            for has_piece in bits:
+                if not has_piece:
+                    return False
+        return True
+
+# AI was used to help with a bug in this function, as I initially had neighbor_interest[i] and self_interest[i] swapped
+def neighbor_interested(self_id, neighbor_peer_id):
+    with lock:
+        self_interest = peer_availability[self_id]
+        neighbor_interest = peer_availability[neighbor_peer_id]
+        for i in range(len(self_interest)):
+            if neighbor_interest[i] and not self_interest[i]:
+                return True
+        return False
+
+def store_bitfield(peer_id, payload):
+    bits = bytes_to_bits(bytes(payload), piece_number())
+    with lock:
+        peer_availability[peer_id] = bits
 #def select_piece(local_peer_id, neighbor_peer_id):
  #   eligible = eligible_pieces(local_peer_id, neighbor_peer_id)
   #  if not eligible:

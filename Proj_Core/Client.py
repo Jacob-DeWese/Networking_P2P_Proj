@@ -1,29 +1,31 @@
 import socket
 import sys
-from Message import MESSAGE_TYPES 
-from Message import MESSAGE_NAMES 
+from Message import MESSAGE_TYPES
+from Message import MESSAGE_NAMES
 from Message import build_ActualMessage
 from Message import recv_exact
 from Message import decode_message
-from Message import load_bitfield 
+from Message import load_bitfield
 from Message import bitfield_to_list
 from Message import build_HandshakeMessage
 from Message import HANDSHAKE_LEN
 from Message import parse_HandshakeMessage
-from Message import parseMsg
+from Message import bits_to_bytes
+from PieceManager import store_bitfield
 import Logger
 import time
 
-#import Logger
+
+# import Logger
 class Client:
     def __init__(self, host, port, peer_ID, serverID, peerInfo, numAliveServer, peerProcess):
         self.host = host
         self.port = port
         self.requestSocket = None  # Socket connect to server
-        self.out = None            # Stream write to the socket
-        self.in_stream = None      # Stream read from the socket
-        self.message = ""          # Message send to the server
-        self.MESSAGE = ""          # Capitalized message read from the server
+        self.out = None  # Stream write to the socket
+        self.in_stream = None  # Stream read from the socket
+        self.message = ""  # Message send to the server
+        self.MESSAGE = ""  # Capitalized message read from the server
         self.peer_ID = peer_ID
         self.serverID = serverID
         self.peerInfo = peerInfo
@@ -34,39 +36,46 @@ class Client:
     def run(self):
         print("Client.py is called")
         try:
-            # Create a socket to connect to the server. 
+            # Create a socket to connect to the server.
             with socket.create_connection((self.host, self.port), timeout=3.0) as self.requestSocket:
                 print(f"Connected to {self.host} in port {self.port}")
 
-                #Whenever a connection is established between two peers, each of the peers of the 
-                #connection sends to the other one the handshake message before sending other messages. 
+                # Whenever a connection is established between two peers, each of the peers of the
+                # connection sends to the other one the handshake message before sending other messages.
                 hsmsg = build_HandshakeMessage(self.peer_ID)
                 print("Client's hsmsg:" + str(hsmsg))
                 self.requestSocket.sendall(hsmsg)
-                print("Client sent handshake message to server "+ self.host)
+                print("Client sent handshake message to server " + self.host)
                 recvhsmsg = self._recv_exact(HANDSHAKE_LEN)
-                #hanshake message parser
+                # hanshake message parser
                 header, remote_peer_ID, found = parse_HandshakeMessage(recvhsmsg, self.peerInfo)
                 print("Server's hsmsg:" + str(recvhsmsg))
                 print("client.py 46 :" + str(found))
 
                 self.serverID = remote_peer_ID;
-                print("Client received handshake message from server "+ self.host)
-                #send self bitfield to server 
-                #print(self.peerProcess.peer_bitfields[self.peer_ID])
-                arr= bitfield_to_list(self, self.peer_ID)
-                #payload_arr = bytes(self.peerProcess.peer_bitfields[self.peer_ID])
-                payload_arr = bytes(arr)
+                print("Client received handshake message from server " + self.host)
+                # send self bitfield to server
+                # print(self.peerProcess.peer_bitfields[self.peer_ID])
+                arr = bitfield_to_list(self, self.peer_ID)
+                """
+                Potential change to payload_arr to send (for purposes of calculating byte tracking):
+                payload_arr = bits_to_bytes(arr)
+                Change made below, initial version underneath, commented out
+                """
+                payload_arr = bits_to_bytes(arr)
+                # payload_arr = bytes(self.peerProcess.peer_bitfields[self.peer_ID])
+                # payload_arr = bytes(arr)
                 self.requestSocket.sendall(build_ActualMessage(5, payload_arr))
-                #recieved Server's bitfield
+                # recieved Server's bitfield
                 msg_type, decoded_payload = decode_message(self.requestSocket)
-                #print(f"Type={msg_type}, Payload={decoded_payload}")
-                #updated bitfield record
-                #self.peerProcess.peer_bitfields[self.serverID]=decoded_payload
+                # print(f"Type={msg_type}, Payload={decoded_payload}")
+                # updated bitfield record
+                # self.peerProcess.peer_bitfields[self.serverID]=decoded_payload
                 load_bitfield(self, self.serverID, decoded_payload)
-                #print("client.py 60:"+ str(self.peerProcess.peer_bitfields))
+                # print("client.py 60:"+ str(self.peerProcess.peer_bitfields))
+                store_bitfield(self.serverID, decoded_payload)
 
-                #Not sure if unexpected connections should be logged or not.
+                # Not sure if unexpected connections should be logged or not.
                 mylog = Logger.Logger(self.peer_ID, self.serverID)
                 mylog.clientTCP();
 
@@ -77,8 +86,8 @@ class Client:
                     self.requestSocket.close()
                     return;
 
-                #Check if all peers are connected with all other peers
-                if self.numAliveServer == len(self.peerInfo)-2:
+                # Check if all peers are connected with all other peers
+                if self.numAliveServer == len(self.peerInfo) - 2:
                     print("This last client is connected. All all peers are connected with all other peers.")
                     self.lastClient = True;
                     self.message = b"lastClient";
@@ -99,7 +108,7 @@ class Client:
                         print("Server closed the connection")
                         break
                     # Show the message to the user
-                    #print("Receive message: " + self.MESSAGE)
+                    # print("Receive message: " + self.MESSAGE)
 
         except ConnectionRefusedError:
             print("Connection refused. You need to initiate a server first.", file=sys.stderr)
@@ -131,8 +140,8 @@ class Client:
             print(f"I/O error: {e}", file=sys.stderr)
     '''
 
-    #Receives 32-byte handshake message header 
-    #This function is written with the help of AI, because I was unable to figure out how to recieve the bytes continuously.
+    # Receives 32-byte handshake message header
+    # This function is wirtten with the help of AI, because I was unable to figure out how to recieve the bytes continuously.
     def _recv_exact(self, n: int) -> bytes:
         buf = bytearray()
         while len(buf) < n:
@@ -141,8 +150,8 @@ class Client:
                 raise EOFError("Connection closed while receiving data")
             buf.extend(chunk)
         return bytes(buf)
-      
-    # Send a byte message to the output stream 
+
+    # Send a byte message to the output stream
     def send_message(self, message):
         try:
             if isinstance(message, str):
@@ -152,7 +161,8 @@ class Client:
 
         except OSError as e:
             print(f"I/O error: {e}", file=sys.stderr)
-           
+
+
 # Main method
 if __name__ == "__main__":
     client = Client()
