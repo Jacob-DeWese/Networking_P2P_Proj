@@ -124,7 +124,7 @@ class Server:
                     # updated bitfield record
                     # self.peerProcess.peer_bitfields[self.clientID]=decoded_payload
                     load_bitfield(self, self.clientID, decoded_payload)
-                    store_bitfield(self.clientID, decoded_payload)
+                    store_Bitfield(self.clientID, decoded_payload)
                     # print("Server.py 104:"+str(decoded_payload))
                     # print("Server.py 105:"+str(self.peerProcess.peer_bitfields))
                     mylog = Logger.Logger(self.serverID, self.clientID)
