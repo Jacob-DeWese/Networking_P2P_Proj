@@ -16,7 +16,7 @@ from Message import build_HandshakeMessage
 from Message import HANDSHAKE_LEN
 from Message import parse_HandshakeMessage
 from Message import bits_to_bytes
-from PieceManager import store_bitfield
+from PieceManager import store_Bitfield
 import Logger
 
 

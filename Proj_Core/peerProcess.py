@@ -21,7 +21,7 @@ def RoundUp_To_Eight(n: int) -> int:
     return ((n + 7) // 8) * 8
 
 
-class PeerProcess():
+class peerProcess():
     def __init__(self, peer_id):
         self.peer_id = peer_id;
         self.server_thread = [];
@@ -245,7 +245,7 @@ class PeerProcess():
 def main():
     print("Main is called.")
     peer_id = int(sys.argv[1])
-    myPeerProcess = PeerProcess(peer_id);
+    myPeerProcess = peerProcess(peer_id);
     myPeerProcess.run()
 
 
