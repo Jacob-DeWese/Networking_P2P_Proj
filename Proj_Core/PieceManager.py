@@ -1,9 +1,12 @@
 from ConfigReader import read_common_cfg
 from ConfigReader import read_peer_info
+from Message import bytes_to_bits
 from math import ceil
 import random
 
+
 cfg = read_common_cfg()
+piece_lock = threading.Lock()
 #getter functions
 
 def get_packet_piece_indexes(index: int) -> list[int]:
@@ -31,8 +34,8 @@ def getFileName():
     return cfg["FileName"]
 #setter function
 def setbitfield0():
-    bitfield= [False]*piece_number(cfg);
-    return bitfield;    
+    bitfield= [False]*piece_number()
+    return bitfield
 
 def piece_number():
     file_size = cfg["FileSize"]
@@ -40,7 +43,7 @@ def piece_number():
     pieces = ceil(file_size/piece_size)
     return pieces
 
-
+TOTAL_PIECES = piece_number()
 peers_list = read_peer_info()
 
 def peer_has_file(peers_list):
@@ -57,6 +60,29 @@ def peer_has_file(peers_list):
 peer_availability = peer_has_file(peers_list)
 requested_pieces = {}
 
+#protect shared dictionaries from multiple access by networking threads.
+
+# Convert a peer's bitmap into bytes for a BITFIELD message.
+
+def create_bitfield(peer_id):
+    with piece_lock:
+        if peer_id not in peer_availability:
+            raise ValueError(f"Unknown peer:{peer_id}")
+
+        bitmap = peer_availability[peer_id]
+        bitfield = bytearray(ceil(TOTAL_PIECES/8))
+
+        for i in range(TOTAL_PIECES):
+            if bitmap[i]:
+                byte_index = i // 8
+                bit_index = 7 - (i % 8)
+
+                bitfield[byte_index] |= (1 << bit_index)
+        return bytes(bitfield)
+
+
+
+# return pieces that the local peer doesn't have but the neighbor does.
 def eligible_pieces(local_peer_id, neighbor_peer_id):
     eligible = []
     local_peer_bool = peer_availability[local_peer_id]
@@ -93,3 +119,91 @@ def select_piece(local_peer_id, neighbor_peer_id):
     if not eligible:
         return None
     return random.choice(eligible)
+
+# These functions are used to track the pieces that each peer has/doesn't have, and
+# updates as they receive them
+def set_Bit(peer_id, piece_index, value=True):
+    with piece_lock:
+        peer_availability[peer_id][piece_index] = value
+
+# Counts the number of pieces a given peer has
+def count_Pieces(peer_id):
+    with piece_lock:
+        count = 0
+        for has_piece in peer_availability[peer_id]:
+            if has_piece:
+                count += 1
+        return count
+
+# Returns all the pieces that the peer has
+def all_Pieces(peer_id):
+    with piece_lock:
+        return all(peer_availability[peer_id])
+
+# It parses through all the pieces that the peer has, and if it has every piece, then it returns true.
+def peers_Complete():
+    with piece_lock:
+        for bits in peer_availability.values():
+            for has_piece in bits:
+                if not has_piece:
+                    return False
+        return True
+
+def neighbor_Interested(self_id, neighbor_peer_id):
+    with piece_lock:
+        self_interest = peer_availability[self_id]
+        neighbor_interest = peer_availability[neighbor_peer_id]
+        for i in range(len(self_interest)):
+            if neighbor_interest[i] and not self_interest[i]:
+                return True
+        return False
+
+def store_Bitfield(peer_id, payload):
+    bits = bytes_to_bits(bytes(payload), piece_number())
+    with piece_lock:
+        peer_availability[peer_id] = bits
+#def select_piece(local_peer_id, neighbor_peer_id):
+ #   eligible = eligible_pieces(local_peer_id, neighbor_peer_id)
+  #  if not eligible:
+   #     return None
+    #return random.choice(eligible)
+
+def select_and_record_piece(local_peer_id, neighbor_peer_id):
+    with piece_lock:
+        if local_peer_id not in peer_availability:
+            raise ValueError(f"Unknown local peer:{local_peer_id}")
+        if neighbor_peer_id not in peer_availability:
+            raise ValueError(f"Unknown neighbor peer:{neighbor_peer_id}")
+        local_bitmap = peer_availability[local_peer_id]
+        neighbor_bitmap = peer_availability[neighbor_peer_id]
+
+        eligible = []
+
+        for i in range(TOTAL_PIECES):
+            if (not local_bitmap[i]
+                and neighbor_bitmap[i]
+                and i not in requested_pieces):
+                eligible.append(i)
+        if not eligible:
+            return None
+        piece_index = random.choice(eligible)
+        requested_pieces[piece_index] = neighbor_peer_id
+
+        return piece_index
+
+def is_interested_in_neighbor(local_peer_id, neighbor_peer_id):
+    with piece_lock:
+        if local_peer_id not in peer_availability:
+            raise ValueError(f"Unknown local peer:{local_peer_id}")
+
+        if neighbor_peer_id not in peer_availability:
+            raise ValueError(f"Unknown neighbor peer:{neighbor_peer_id}")
+
+        local_bitmap = peer_availability[local_peer_id]
+        neighbor_bitmap = peer_availability[neighbor_peer_id]
+
+        for i in range(TOTAL_PIECES):
+            if not local_bitmap[i] and neighbor_bitmap[i]:
+                return True
+        return False
+
