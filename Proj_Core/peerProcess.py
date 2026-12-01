@@ -4,7 +4,7 @@ import Server
 import threading
 import time
 from ConfigReader import read_peer_info
-from PieceManager import set_bit, neighbor_interested
+from PieceManager import set_Bit, neighbor_Interested
 from PieceManager import getPieceSize, getFileSize
 from PieceManager import piece_number
 from FileManager import FileManager
@@ -213,8 +213,8 @@ class peerProcess():
         if index not in range(0, piece_number()):
             return
         Logger.Logger(self.peer_id, neighborID).main(7, index)
-        set_bit(neighborID, index)
-        if self.interested[neighborID] is False and not neighbor_interested(self.peer_id, neighborID):
+        set_Bit(neighborID, index)
+        if self.interested[neighborID] is False and not neighbor_Interested(self.peer_id, neighborID):
             self.deliver_Data(neighborID, build_ActualMessage(2, b""))
             self.interested[neighborID] = True
 
