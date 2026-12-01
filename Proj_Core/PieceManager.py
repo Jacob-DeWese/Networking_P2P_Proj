@@ -205,7 +205,6 @@ def peers_Complete():
                     return False
         return True
 
-# AI was used to help with a bug in this function, as I initially had neighbor_interest[i] and self_interest[i] swapped
 def neighbor_Interested(self_id, neighbor_peer_id):
     with piece_lock:
         self_interest = peer_availability[self_id]
