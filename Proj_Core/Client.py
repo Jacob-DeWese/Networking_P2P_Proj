@@ -162,8 +162,36 @@ class Client:
         except OSError as e:
             print(f"I/O error: {e}", file=sys.stderr)
 
-
-# Main method
+'''
 if __name__ == "__main__":
-    client = Client()
+    #Must be corresponding to the entries of PeerInfo.cfg
+    serverID = 1002
+    port = 6008
+    peer_ID = 1007
+
+    peers = []
+    with open("PeerInfo.cfg", "r") as file:
+        for line in file:
+            parts = line.split()
+            if not parts:
+                continue
+            peer_id = int(parts[0])
+            host = parts[1]
+            port = int(parts[2])
+            has_file = int(parts[3])
+
+            peer = {
+                "peer_id": peer_id,
+                "host": host,
+                "port": int(port),
+                "has_file": has_file
+            }
+            peers.append(peer)
+            
+    peerInfo = [1001, 1002]
+    host = "192.168.1.159"
+    bitmap = [1]*306
+
+    client = Client(host, port, peer_ID, serverID)
     client.run()
+'''
