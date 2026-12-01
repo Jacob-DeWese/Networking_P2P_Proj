@@ -120,6 +120,8 @@ class Server:
 
                     lastClient = "False"
 
+                    lastClient = "False";
+
                     while True:
                         # Receive the message sent from the client
                         line = self.in_stream.readline()
