@@ -16,6 +16,9 @@ from Message import build_HandshakeMessage
 from Message import HANDSHAKE_LEN
 from Message import parse_HandshakeMessage
 import Logger
+from PieceManager import getFileSize
+from PieceManager import piece_number
+from PieceManager import getFileName
 
 class Server:
     def __init__(self, serverID, serverPort, serverhost, peerInfo,peerProcess):
@@ -95,19 +98,32 @@ class Server:
                     #recieved Client's bitfield
                     print("Server sent handshake message to client "+ str(self.clientAddress))
                     msg_type, decoded_payload = decode_message(self.connection)
+                    
+                    mylog = Logger.Logger(self.serverID, self.clientID)
+                    mylog.serverTCP();
                     #print(f"Type={msg_type}, Payload={decoded_payload}")
                     #send self bitfield to Client 
-                    #payload_arr = bytes(self.peerProcess.peer_bitfields[self.serverID])
-                    arr= bitfield_to_list(self, self.serverID)
-                    payload_arr = bytes(arr)
+                    payload_arr = bytes(self.peerProcess.peer_bitfields[self.serverID])
                     self.connection.sendall(build_ActualMessage(5, payload_arr))
                     #updated bitfield record
                     #self.peerProcess.peer_bitfields[self.clientID]=decoded_payload
                     load_bitfield(self, self.clientID, decoded_payload)
                     #print("Server.py 104:"+str(decoded_payload))
                     #print("Server.py 105:"+str(self.peerProcess.peer_bitfields))
-                    mylog = Logger.Logger(self.serverID, self.clientID)
-                    mylog.serverTCP();
+                    
+                    filename = getFileName()
+                    print(filename)
+                    
+                    #JPG reader
+                    with open("peer_"+str(self.serverID)+"/"+str(filename), "rb") as binary_file:
+                        image_bytes = binary_file.read()
+
+                    self.connection.sendall(image_bytes)
+                    print("Server sent an image to the client " + self.clientAddress)
+                    
+                    
+                    
+
 
                     lastClient = "False";
 
@@ -127,8 +143,6 @@ class Server:
                         #payload
                         if self.lastClient == True:
                             print("start exchanging payload")
-
-
 
                         # Capitalize all letters in the message
                         self.MESSAGE = self.message.upper()
