@@ -196,9 +196,30 @@ if __name__ == "__main__":
     #Must be corresponding to the entries of PeerInfo.cfg
     serverID = 1002
     port = 6008
+
+    peers = []
+    with open("PeerInfo.cfg", "r") as file:
+        for line in file:
+            parts = line.split()
+            if not parts:
+                continue
+            peer_id = int(parts[0])
+            host = parts[1]
+            port = int(parts[2])
+            has_file = int(parts[3])
+
+            peer = {
+                "peer_id": peer_id,
+                "host": host,
+                "port": int(port),
+                "has_file": has_file
+            }
+            peers.append(peer)
+            
     peerInfo = [1001, 1002]
     host = "192.168.1.159"
+    bitmap = [1]*306
 
-    server = Server(serverID, port, host, peerInfo, peerProcess)
+    server = Server(serverID, port, host, peerInfo, bitmap)
     server.main()
 '''
