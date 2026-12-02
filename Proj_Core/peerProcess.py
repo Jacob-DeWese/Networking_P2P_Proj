@@ -173,9 +173,7 @@ class peerProcess():
 
     """
     Functions built for sending/receiving 'have'
-    AI use for these functions: used for pointing out bugs in receive_HaveMessage, with the if condition initially
-    not including the check for neighbor_interested, and deliver_Data for the lock checks (if lock is None/with lock)
-    as I previously had just sock.sendall(data), which resulted in some errors
+    Note: currently not implemented to full capacity
     """
     def connected_Peer(self, neighborID, socket):
         with self.threadLock:
