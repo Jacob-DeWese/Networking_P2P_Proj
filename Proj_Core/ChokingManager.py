@@ -6,6 +6,7 @@ import Logger
 from ConfigReader import read_common_cfg
 
 class ChokingManager:
+    # Initialize the manager's state for tracking neighbors and their choking status.
     def __init__(self, peer_id, has_file):
         # read the common configuration settings.
         self.config = read_common_cfg()
@@ -23,7 +24,7 @@ class ChokingManager:
         self.preferred_neighbors = set()
 
         self.optimistic_neighbor = None
-
+        # protect shared neighbor information because multiple threads may access it.
         self.lock = threading.Lock()
 
         # add a stop event for the timer.
@@ -31,6 +32,7 @@ class ChokingManager:
         self.threads = []
         self.action_lock = threading.Lock()
 
+    # New neighbors start out choked and uninterested until their status is updated.
     def add_neighbor(self, neighbor_id):
         with self.lock:
             self.neighbors[neighbor_id] = {
@@ -38,12 +40,13 @@ class ChokingManager:
                 "choked": True,
                 "download_rate_count": 0
             }
-
+    # Update a neighbor's interest status only if that neighbor is currently registered.
     def update_interest(self,neighbor_id, interested):
         with self.lock:
             if neighbor_id in self.neighbors:
                 self.neighbors[neighbor_id]["interested"] = interested
 
+    # Keep track of the previous selection to determine whether the preferred neighbors changed.
     def select_preferred_neighbors(self):
         with self.lock:
             previous_preferred = set(self.preferred_neighbors)
@@ -52,14 +55,14 @@ class ChokingManager:
             for neighbor_id, info in self.neighbors.items():
                 if info["interested"]:
                     interested_neighbors.append(neighbor_id)
-
+            # Peers with the complete file select random preferred neighbors.
             if self.has_file:
                 selected = random.sample(
                     interested_neighbors,
                     min(self.k,len(interested_neighbors))
                 )
             else:
-
+               # Downloading peers prioritize interested neighbors based on their download rates.
                 rates = {
                     neighbor_id: self.neighbors[neighbor_id]["download_rate_count"]
                     for neighbor_id in interested_neighbors
@@ -73,7 +76,7 @@ class ChokingManager:
                     reverse=True
                 )
 
-                # if there's a tie, break it randomly.
+                # if there's a tie, break it randomly. Here, making sure that randomized neighbors with equal download rates avoid favoring the same peers.
                 selected = []
                 index = 0
 
@@ -90,6 +93,7 @@ class ChokingManager:
                     selected.extend(tied_neighbors[:remaining_slots])
 
             # store the preferred neighbors.
+            #reset the download counter after each selection interval.
             self.preferred_neighbors = set(selected)
             #reset download counters for the next interval.
             for info in self.neighbors.values():
@@ -100,6 +104,7 @@ class ChokingManager:
                 self.logger.main(3,sorted(new_preferred))
             return new_preferred
 
+    # track the number of bytes received from each neighbor for preferred selection of neighbors.
     def record_download(self,neighbor_id,bytes_received):
         with self.lock:
             if neighbor_id in self.neighbors:
@@ -114,6 +119,7 @@ class ChokingManager:
         #        desired.add(self.optimistic_neighbor)
          #   return desired
 
+   # only interested neighbors that are currently choked are eligible for optimistic unchoking.
     def select_optimistic_neighbor(self):
         with self.lock:
             previous_neighbor = self.optimistic_neighbor
@@ -122,7 +128,7 @@ class ChokingManager:
             for neighbor_id, info in self.neighbors.items():
                 if info["interested"] and info["choked"]:
                     eligible_neighbors.append(neighbor_id)
-
+            # when the selection changes, we record the newly selected optimistic neighbor.
             if eligible_neighbors:
                 self.optimistic_neighbor = random.choice(eligible_neighbors)
             else:
@@ -136,7 +142,7 @@ class ChokingManager:
                 optimistic_logger.main(4)
 
             return selected_neighbor
-
+    # combine both preferred and optimistic neighbors to determine which peers should be unchoked.
     def get_choking_changes(self):
         with self.lock:
             desired = set(self.preferred_neighbors)
@@ -148,6 +154,7 @@ class ChokingManager:
             for neighbor_id,info in self.neighbors.items():
                 if not info["choked"]:
                     current.add(neighbor_id)
+
 
             to_unchoke = desired - current
             to_choke = current - desired
@@ -165,6 +172,7 @@ class ChokingManager:
 
     # figure which neighbors need a choking-state change and pass those changes to the networking code.
     def apply_choking_changes(self,on_changes):
+        # Because we want to prevent overlapping state-change operations so we serialize choking updates.
         with self.action_lock:
             to_choke, to_unchoke = self.get_choking_changes()
 
@@ -183,6 +191,7 @@ class ChokingManager:
             self.select_optimistic_neighbor()
             self.apply_choking_changes(on_changes)
 
+    # start preferred-neighbor and optimistic-unchoking processes in separate threads.
     def start(self, on_changes):
         if self.threads:
             return
@@ -206,7 +215,7 @@ class ChokingManager:
         for thread in self.threads:
             thread.start()
 
-
+    # signal both background threads to stop and wait for them to finish.
     def stop(self):
         self.stop_event.set()
 

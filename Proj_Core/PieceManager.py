@@ -170,16 +170,19 @@ def store_Bitfield(peer_id, payload):
     #return random.choice(eligible)
 
 def select_and_record_piece(local_peer_id, neighbor_peer_id):
+    #Lock shared piece availability and request data to prevent concurrent requests from selecting the same piece.
     with piece_lock:
+        # verify that both peers exist in the dictionary "availability".
         if local_peer_id not in peer_availability:
             raise ValueError(f"Unknown local peer:{local_peer_id}")
         if neighbor_peer_id not in peer_availability:
             raise ValueError(f"Unknown neighbor peer:{neighbor_peer_id}")
+        # here, we retrieve the bitfields for the local peer and the neighbor.
         local_bitmap = peer_availability[local_peer_id]
         neighbor_bitmap = peer_availability[neighbor_peer_id]
 
         eligible = []
-
+        # find pieces that the local peer is missing but that the neighbor has
         for i in range(TOTAL_PIECES):
             if (not local_bitmap[i]
                 and neighbor_bitmap[i]
@@ -193,16 +196,18 @@ def select_and_record_piece(local_peer_id, neighbor_peer_id):
         return piece_index
 
 def is_interested_in_neighbor(local_peer_id, neighbor_peer_id):
+    #Lock the availability data while comparing the peers' bitfields.
     with piece_lock:
+        #make sure both peers are registered by checking their availability.
         if local_peer_id not in peer_availability:
             raise ValueError(f"Unknown local peer:{local_peer_id}")
 
         if neighbor_peer_id not in peer_availability:
             raise ValueError(f"Unknown neighbor peer:{neighbor_peer_id}")
-
+        #retrieve the pieces currently owned by each peer
         local_bitmap = peer_availability[local_peer_id]
         neighbor_bitmap = peer_availability[neighbor_peer_id]
-
+        # check that the neighbor has a piece that the local peer currently doesn't have.
         for i in range(TOTAL_PIECES):
             if not local_bitmap[i] and neighbor_bitmap[i]:
                 return True

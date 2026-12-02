@@ -16,24 +16,29 @@ def read_common_cfg():
     return config #return the dictionary
 
 def read_peer_info():
+    #create a list to store the info for all peers.
     peers = []
+    #Open the peerInfo file to read the configuration for each peer.
     with open("PeerInfo.cfg", "r") as file:
         for line in file:
+            #split each line using whitespace.
             parts = line.split()
+            #skip empty lines in the configuration file.
             if not parts:
                 continue
+                #extract and convert each peer's configuration values.
             peer_id = int(parts[0])
             host = parts[1]
             port = int(parts[2])
             has_file = int(parts[3])
-
+            # store the peer's info in a dictionary.
             peer = {
                 "peer_id": peer_id,
                 "host": host,
                 "port": port,
                 "has_file": has_file
             }
-
+            #add the peer dictionary to the list of registered peers.
             peers.append(peer)
 
     return peers
